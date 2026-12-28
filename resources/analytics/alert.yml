@@ -1,0 +1,25 @@
+resources:
+  alerts:
+    source_files:
+      display_name: BLS source files need attention
+      custom_summary: BLS added or removed a file. Check ops.source_files.
+      warehouse_id: ${var.warehouse_id}
+      query_text: |
+        SELECT count(*) AS files
+        FROM ${var.catalog}.ops.source_files
+        WHERE status NOT IN ('ok', 'removed by BLS, was not used')
+      evaluation:
+        source:
+          name: files
+        comparison_operator: GREATER_THAN
+        threshold:
+          value:
+            double_value: 0
+        notification:
+          # One email when the problem appears, not one every day.
+          subscriptions:
+            - user_email: ${var.contact_email}
+      schedule:
+        # One hour after the daily job starts.
+        quartz_cron_schedule: 0 45 10 * * ?
+        timezone_id: America/New_York

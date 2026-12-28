@@ -1,0 +1,47 @@
+bundle:
+  name: rearc_quest
+
+include:
+  - resources/*.yml
+  # Dashboard, Genie space and alert. They read Gold tables, so uncomment this
+  # after the first successful job run, then deploy again.
+  # - resources/analytics/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds every schema. Created by setup/setup.sql.
+  contact_email:
+    description: Sent to BLS in the User-Agent header, and emailed when the job fails.
+  warehouse_id:
+    description: SQL warehouse for the dashboard, Genie space and alert.
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  # Personal testing. Names get a [dev <user>] prefix and the schedule is paused.
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalog: rearc_quest_dev
+
+  # Rehearsal for prod: same code, own catalog. Runs only when CI starts it.
+  staging:
+    mode: production
+    presets:
+      name_prefix: "[staging] "
+      trigger_pause_status: PAUSED
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: rearc_quest_staging
+
+  # The live version, with the daily schedule on.
+  prod:
+    mode: production
+    workspace:
+      # Always deploy prod as the same user or service principal. A second
+      # identity would get its own folder and create a second copy.
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: rearc_quest_prod
