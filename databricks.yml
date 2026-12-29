@@ -1,0 +1,38 @@
+bundle:
+  name: rearc_quest
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds every schema. Created by setup/setup.sql.
+    default: ${bundle.name}_${bundle.target}
+  contact_email:
+    description: Sent to BLS in the User-Agent header, and emailed when the job fails.
+    default: jeetdas0017@gmail.com
+
+targets:
+  # Testing a change. CI deploys here from every pull request.
+  # Names get a [dev <user>] prefix and the schedule is paused.
+  dev:
+    mode: development
+    default: true
+
+  # Rehearsal for prod: same code, own catalog. Runs only when CI starts it,
+  # after a merge to main.
+  staging:
+    mode: production
+    presets:
+      name_prefix: "[staging] "
+      trigger_pause_status: PAUSED
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+
+  # The live version, with the daily schedule on. Needs approval in GitHub.
+  prod:
+    mode: production
+    workspace:
+      # Always deploy prod as the same user or service principal. A second
+      # identity would get its own folder and create a second copy.
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

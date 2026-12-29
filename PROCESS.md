@@ -41,11 +41,13 @@ The population API gives no modified date, so it is fetched each run and landed 
 
 ## Making it deployable
 
-**How the client gets it.** The code is in Git. The client runs one SQL script to create the catalog, then creates one pipeline and one job in the Databricks UI from the steps in the README. An earlier version deployed everything from a Databricks bundle with GitHub Actions. That is quicker to repeat and keeps the settings in Git, but the UI setup has fewer files to maintain.
+**How the client gets it.** The pipeline, job and schedule are defined as code in a Databricks bundle, so every environment is built from the same files. The client runs one SQL script per catalog, then GitHub Actions deploys. The catalog script is separate because creating catalogs is usually an administrator's job.
 
 **How it keeps running.** One daily job lands files, refreshes the tables and checks the answers, in that order. Failures are emailed. The README lists each likely failure and its fix.
 
-**How changes are made safely.** Dev, staging and prod each have their own catalog, Git folder, pipeline and job. A change is tested in dev, merged into `main`, run in staging, and only then merged into the `prod` branch. The job fails if any answer is wrong. These steps are manual, so they depend on people following them.
+**How changes are made safely.** A pull request runs the tests, validates the bundle, and deploys to dev. A merge deploys to staging. Prod follows only if staging passed and a reviewer approved. Each deployment runs the real job, which fails if any answer is wrong. Dev, staging and prod each have their own catalog.
+
+**What was tried instead.** For a short time each environment ran from its own Git folder, set up by hand in the Databricks UI. It needed fewer files, but settings were not in Git and nothing stopped an untested change from reaching prod, so the bundle was brought back.
 
 **Handover.** Before leaving, I would have the client's team deploy it themselves from the README, repair one deliberately failed run, and move the deploying identity to their service principal.
 
@@ -58,8 +60,7 @@ The population API gives no modified date, so it is fetched each run and landed 
 
 ## Before real production
 
-- **Identity:** run each environment as its own service principal, not a personal account.
-- **Deployment:** bring back automatic deployment, so settings are versioned and every environment is identical.
+- **Identity:** each environment has its own GitHub secret, but all three currently hold tokens of one personal account. For a client, use one service principal per environment, so the staging identity cannot change prod, and GitHub OIDC instead of stored tokens.
 - **Schema drift:** new columns are kept in Bronze and ignored by Silver until someone adds them. Renamed columns stop the pipeline.
 - **Volume and cost:** the source is about 6 MB, so no tuning is needed. Each BLS release adds a full copy to Bronze, so old versions should be removed on a schedule.
 - **Environments:** dev, staging and prod are separate catalogs in one workspace. A larger client would use separate workspaces.
