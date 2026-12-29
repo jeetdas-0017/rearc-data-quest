@@ -3,7 +3,7 @@
 --   PASS  = as expected
 --   CHECK = not an error by itself, but look at it
 --   FAIL  = a problem to fix
-USE CATALOG IDENTIFIER(:catalog);
+USE CATALOG rearc_quest_prod;
 
 WITH checks AS (
   SELECT 1 AS id, 'BLS files used by a Bronze table, landed and current' AS check_name,
