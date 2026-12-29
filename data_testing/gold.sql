@@ -3,7 +3,7 @@
 --   PASS  = as expected
 --   CHECK = differs from December 2026. Normal after a source update.
 --   FAIL  = a problem to fix
-USE CATALOG rearc_quest_staging;
+USE CATALOG IDENTIFIER(:catalog);
 
 WITH six_years AS (
   SELECT CAST(population AS DOUBLE) AS population

@@ -4,7 +4,7 @@
 --   CHECK = the row count differs from December 2026. Normal after a BLS update.
 --   FAIL  = empty table, blank or repeated keys, unreadable rows, or the newest
 --           landed file has not been loaded
-USE CATALOG rearc_quest_staging;
+USE CATALOG IDENTIFIER(:catalog);
 
 WITH all_rows AS (
   SELECT 'pr_data_all' AS table_name, _source_file, _source_modified_at, _rescued_data,
