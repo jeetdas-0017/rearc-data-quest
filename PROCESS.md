@@ -60,7 +60,7 @@ The population API gives no modified date, so it is fetched each run and landed 
 
 ## Before real production
 
-- **Identity:** each environment has its own GitHub secret, but all three currently hold tokens of one personal account. For a client, use one service principal per environment, so the staging identity cannot change prod, and GitHub OIDC instead of stored tokens.
+- **Identity:** all three environments currently deploy and run as one personal account, with one token stored in GitHub. For a client, use one service principal per environment, so the staging identity cannot change prod, and GitHub OIDC instead of stored tokens.
 - **Schema drift:** new columns are kept in Bronze and ignored by Silver until someone adds them. Renamed columns stop the pipeline.
 - **Volume and cost:** the source is about 6 MB, so no tuning is needed. Each BLS release adds a full copy to Bronze, so old versions should be removed on a schedule.
 - **Environments:** dev, staging and prod are separate catalogs in one workspace. A larger client would use separate workspaces.
