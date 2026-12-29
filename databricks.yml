@@ -5,7 +5,6 @@ include:
   - resources/*.yml
   # Dashboard, Genie space and alert. They read Gold tables, so uncomment this
   # after the first successful job run, then deploy again.
-  - resources/analytics/*.yml
 
 variables:
   catalog:
@@ -14,8 +13,6 @@ variables:
   contact_email:
     description: Sent to BLS in the User-Agent header, and emailed when the job fails.
     default: jeetdas0017@gmail.com
-  warehouse_id:
-    description: SQL warehouse for the dashboard, Genie space and alert.
     lookup:
       warehouse: Serverless Starter Warehouse
 
