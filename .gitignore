@@ -1,4 +1,19 @@
+# Local tools and caches
 .databricks/
+.venv/
 __pycache__/
 .pytest_cache/
-.venv/
+.idea/
+.vscode/
+.DS_Store
+
+# Secrets
+.env
+*.env
+
+# Local downloads and screenshots
+pr_content/
+screenshots/
+
+# The dashboard is made in the Databricks UI
+*.lvdash.json
