@@ -13,8 +13,7 @@ variables:
   contact_email:
     description: Sent to BLS in the User-Agent header, and emailed when the job fails.
     default: jeetdas0017@gmail.com
-    lookup:
-      warehouse: Serverless Starter Warehouse
+
 
 targets:
   # Personal testing. Names get a [dev <user>] prefix and the schedule is paused.
