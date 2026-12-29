@@ -5,11 +5,12 @@ include:
   - resources/*.yml
   # Dashboard, Genie space and alert. They read Gold tables, so uncomment this
   # after the first successful job run, then deploy again.
-  # - resources/analytics/*.yml
+  - resources/analytics/*.yml
 
 variables:
   catalog:
     description: Unity Catalog catalog that holds every schema. Created by setup/setup.sql.
+    default: ${bundle.name}_${bundle.target}
   contact_email:
     description: Sent to BLS in the User-Agent header, and emailed when the job fails.
     default: jeetdas0017@gmail.com
@@ -23,8 +24,6 @@ targets:
   dev:
     mode: development
     default: true
-    variables:
-      catalog: rearc_quest_dev
 
   # Rehearsal for prod: same code, own catalog. Runs only when CI starts it.
   staging:
@@ -34,8 +33,6 @@ targets:
       trigger_pause_status: PAUSED
     workspace:
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
-    variables:
-      catalog: rearc_quest_staging
 
   # The live version, with the daily schedule on.
   prod:
@@ -44,5 +41,3 @@ targets:
       # Always deploy prod as the same user or service principal. A second
       # identity would get its own folder and create a second copy.
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
-    variables:
-      catalog: rearc_quest_prod

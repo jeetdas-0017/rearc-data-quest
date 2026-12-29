@@ -19,11 +19,13 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-dbutils.widgets.text("catalog", "rearc_quest_dev")
 dbutils.widgets.text("contact_email", "")
+dbutils.widgets.text("catalog", "")
 
-CATALOG = dbutils.widgets.get("catalog")
+CATALOG = dbutils.widgets.get("catalog").strip()
 CONTACT_EMAIL = dbutils.widgets.get("contact_email").strip()
+if not CATALOG:
+    raise ValueError("Set catalog, for example rearc_quest_dev")
 if "@" not in CONTACT_EMAIL:
     raise ValueError("Set contact_email: BLS blocks robots that give no contact details")
 
