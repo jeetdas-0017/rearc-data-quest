@@ -12,6 +12,7 @@ variables:
     description: Unity Catalog catalog that holds every schema. Created by setup/setup.sql.
   contact_email:
     description: Sent to BLS in the User-Agent header, and emailed when the job fails.
+    default: jeetdas0017@gmail.com
   warehouse_id:
     description: SQL warehouse for the dashboard, Genie space and alert.
     lookup:
