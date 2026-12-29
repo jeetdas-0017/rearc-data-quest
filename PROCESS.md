@@ -41,11 +41,11 @@ The population API gives no modified date, so it is fetched each run and landed 
 
 ## Making it deployable
 
-**How the client gets it.** The pipeline, job, schedule and alerts are defined as code in a Databricks bundle. The client runs one SQL script to create the catalog, then `databricks bundle deploy`. The catalog script is separate because creating catalogs is usually an administrator's job.
+**How the client gets it.** The code is in Git. The client runs one SQL script to create the catalog, then creates one pipeline and one job in the Databricks UI from the steps in the README. An earlier version deployed everything from a Databricks bundle with GitHub Actions. That is quicker to repeat and keeps the settings in Git, but the UI setup has fewer files to maintain.
 
 **How it keeps running.** One daily job lands files, refreshes the tables and checks the answers, in that order. Failures are emailed. The README lists each likely failure and its fix.
 
-**How changes are made safely.** Pull requests run the tests and validate the bundle. A merge deploys to staging and runs the real job, which fails if any answer is wrong. Prod follows only if staging passed and a reviewer approved. Dev, staging and prod each have their own catalog.
+**How changes are made safely.** Dev, staging and prod each have their own catalog, Git folder, pipeline and job. A change is tested in dev, merged into `main`, run in staging, and only then merged into the `prod` branch. The job fails if any answer is wrong. These steps are manual, so they depend on people following them.
 
 **Handover.** Before leaving, I would have the client's team deploy it themselves from the README, repair one deliberately failed run, and move the deploying identity to their service principal.
 
@@ -54,11 +54,12 @@ The population API gives no modified date, so it is fetched each run and landed 
 - **Dashboard and Genie space.** Both read Gold only, use readable titles and explain the best-year rule on the page. Genie's instructions tell it not to compare different units, not to call summed percent changes a growth rate, and not to estimate the missing 2020 population.
 - **Read-only analysts.** `setup/analyst_access.sql` grants one group access to Gold and nothing else. The dashboard runs with the viewer's own access, so it cannot be used to get around those grants.
 - **Source file alert.** An email is sent when BLS adds or removes a file, which would not fail the job.
-- **Deployed as code.** The dashboard, Genie space and alert are in the bundle but switched on after the first run, because they need the Gold tables to exist.
+- **Reports made in the UI.** The dashboard, Genie space and alert are created in the Databricks UI and read prod only. They have no version history in Git.
 
 ## Before real production
 
-- **Identity:** deploy and run as one service principal per environment with GitHub OIDC, not a personal token.
+- **Identity:** run each environment as its own service principal, not a personal account.
+- **Deployment:** bring back automatic deployment, so settings are versioned and every environment is identical.
 - **Schema drift:** new columns are kept in Bronze and ignored by Silver until someone adds them. Renamed columns stop the pipeline.
 - **Volume and cost:** the source is about 6 MB, so no tuning is needed. Each BLS release adds a full copy to Bronze, so old versions should be removed on a schedule.
 - **Environments:** dev, staging and prod are separate catalogs in one workspace. A larger client would use separate workspaces.

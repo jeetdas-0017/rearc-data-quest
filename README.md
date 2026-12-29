@@ -15,29 +15,32 @@ rearc_quest_daily (job, 9:45 AM Eastern)
 | `gold.best_year` | Best year for every BLS series, with a readable title |
 | `gold.series_with_population` | PRS30006032 in Q01 of each year, with that year's population |
 
-## First deployment
+## Setup
 
-You need a Databricks workspace with Unity Catalog and serverless compute, permission to create a catalog, and the [Databricks CLI](https://docs.databricks.com/dev-tools/cli/install.html). The workspace must be able to reach `download.bls.gov` and `honolulu-api.datausa.io`.
+You need a Databricks workspace with Unity Catalog and serverless compute, and permission to create a catalog. The workspace must be able to reach `download.bls.gov` and `honolulu-api.datausa.io`.
 
-1. Run `setup/setup.sql` in the SQL editor. It creates the `rearc_quest_prod` catalog. To use another name, change it there and in `databricks.yml`.
-2. Sign in: `databricks auth login --host https://<your-workspace-url>`
-3. Set the contact email. BLS requires one, and job failures are sent to it.
-   - macOS or Linux: `export BUNDLE_VAR_contact_email=data-team@example.com`
-   - Windows PowerShell: `$env:BUNDLE_VAR_contact_email = "data-team@example.com"`
-4. Deploy, then run once:
+Pipelines and jobs are created in the Databricks UI, once for each environment:
 
-   ```
-   databricks bundle validate --target prod
-   databricks bundle deploy --target prod
-   databricks bundle run rearc_quest_daily --target prod
-   ```
+| | dev | staging | prod |
+|---|---|---|---|
+| Catalog | `rearc_quest_dev` | `rearc_quest_staging` | `rearc_quest_prod` |
+| Git folder | `rearc-data-quest` | `rearc-staging` | `rearc-prod` |
+| Branch | the one being worked on | `main` | `prod` |
+| Job schedule | paused | paused | daily, 9:45 AM Eastern |
 
-The run should end with all three tasks green. The daily schedule is then on.
+For each environment:
 
-5. Add the dashboard, Genie space and alert. In `databricks.yml`, uncomment the line `- resources/analytics/*.yml`, then deploy again. This comes second because they need the Gold tables to exist. If your SQL warehouse is not called `Serverless Starter Warehouse`, change the name under `warehouse_id`.
-6. Give analysts access. Put your group's name in `setup/analyst_access.sql` and run it, then share the dashboard and Genie space with the group. Members also need permission to use the SQL warehouse.
+1. **Catalog:** set the name at the top of `setup/setup.sql` and run it.
+2. **Git folder:** create it from this repository and choose the branch.
+3. **Pipeline:** create a serverless, triggered ETL pipeline. Use `src/pipeline` in the Git folder as both the root folder and the source path. Set the default catalog before the first run, and the default schema to `bronze`. Add two settings:
+   - `bls_path`: `/Volumes/<catalog>/landing/raw/bls/pr/`
+   - `population_path`: `/Volumes/<catalog>/landing/raw/population/`
+4. **Job:** add the parameters `catalog` and `contact_email`, a failure email, and three tasks in this order: the notebook `src/landing/ingest_raw`, the pipeline, and the notebook `src/checks/gold_pyspark_check`. BLS requires a contact email.
+5. **Run the job.** All three tasks should be green. In prod, then turn on the schedule.
 
-Always deploy prod as the same user or service principal. A second identity would create a second pipeline, which would fail because a table can belong to only one pipeline.
+A pipeline cannot move to another catalog, and a table can belong to only one pipeline, so never share one between environments.
+
+In prod, also create the dashboard, Genie space and alert. To give analysts access, set the catalog and group at the top of `setup/analyst_access.sql` and run it.
 
 ## What people can use
 
@@ -49,26 +52,14 @@ Always deploy prod as the same user or service principal. A second identity woul
 
 The dashboard and Genie space read Gold only. The dashboard uses each viewer's own access.
 
-## Automatic deployment
+## Making a change
 
-`.github/workflows/deploy.yml` works in this order:
+1. Create a branch in `rearc-data-quest`, edit the code and run the dev job.
+2. Commit, open a pull request and merge it into `main`.
+3. Choose **Pull** in `rearc-staging`. Run the staging job, then the four scripts in `data_testing`.
+4. If everything passes, merge `main` into `prod`, choose **Pull** in `rearc-prod` and run the prod job.
 
-```
-pull request   tests + validation
-merge to main  tests + validation -> staging -> approval -> prod
-```
-
-Each deployment runs the real job, so a wrong answer in staging stops the release. Run `setup/setup.sql` once more with the name `rearc_quest_staging` before the first merge.
-
-In GitHub, create two environments, `staging` and `prod`. Add required reviewers to `prod`; without them, prod deploys straight after staging. Then set:
-
-| Setting | Type | Value |
-|---|---|---|
-| `DATABRICKS_HOST` | Variable | Workspace URL |
-| `CONTACT_EMAIL` | Variable | Same email as above |
-| `DATABRICKS_TOKEN` | Secret in each environment | Token of the identity that deploys there |
-
-Use a different service principal for each environment, so the staging one cannot change prod. Replace the tokens with GitHub OIDC when you can, so there are no stored secrets to rotate.
+Nothing is deployed automatically. Pipeline and job settings are not stored in Git, so change them in all three environments.
 
 ## When something goes wrong
 
@@ -89,7 +80,6 @@ Failure emails name the task. Fix the cause, then choose **Repair run** on the j
 ## Common changes
 
 - **Add a BLS file:** add one line to `BLS_TABLES` in `src/pipeline/bronze.py`.
-- **Change an answer:** edit `src/pipeline/gold.sql` and `src/checks/gold_pyspark_check.py` together. If a column changes, update `src/analytics` and `resources/analytics/genie.yml` too.
-- **Change the schedule:** edit `resources/job.yml`.
-- **Test your own copy:** run `setup/setup.sql` with the name `rearc_quest_dev`, then deploy with `--target dev`. Names get your prefix and the schedule stays paused.
-- **Run the tests:** `pip install pytest requests pyyaml`, then `pytest`. They need no workspace.
+- **Change an answer:** edit `src/pipeline/gold.sql` and `src/checks/gold_pyspark_check.py` together. If a column changes, update the dashboard and Genie space too.
+- **Change the schedule:** edit the prod job in the Databricks UI.
+- **Run the tests:** `pip install pytest requests`, then `pytest`. They need no workspace.

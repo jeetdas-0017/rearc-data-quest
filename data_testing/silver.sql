@@ -4,7 +4,7 @@
 --   PASS  = as expected
 --   CHECK = not an error by itself, but look at it
 --   FAIL  = a problem to fix
-USE CATALOG rearc_quest_staging;
+USE CATALOG rearc_quest_prod;
 
 WITH bronze_data AS (
   SELECT trim(series_id) AS series_id, try_cast(trim(year) AS INT) AS year,
