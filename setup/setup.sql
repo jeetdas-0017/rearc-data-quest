@@ -1,13 +1,13 @@
 -- One-time setup, run by someone allowed to create catalogs. Safe to re-run.
--- Enter the name in the `catalog` box, then run everything. It must match the
--- target's `catalog` in databricks.yml: rearc_quest_dev, _staging or _prod.
+-- Change the catalog name here: rearc_quest_dev, rearc_quest_staging or rearc_quest_prod.
+DECLARE OR REPLACE VARIABLE catalog_name STRING DEFAULT 'rearc_quest_dev';
 
 -- CREATE CATALOG cannot take a parameter directly, so the statement is built as text.
 DECLARE OR REPLACE VARIABLE statement STRING;
-SET VAR statement = 'CREATE CATALOG IF NOT EXISTS `' || :catalog
+SET VAR statement = 'CREATE CATALOG IF NOT EXISTS `' || catalog_name
   || '` COMMENT "BLS productivity (pr) and US population"';
 EXECUTE IMMEDIATE statement;
-USE CATALOG IDENTIFIER(:catalog);
+USE CATALOG IDENTIFIER(catalog_name);
 
 CREATE SCHEMA IF NOT EXISTS landing COMMENT 'Raw source files, stored unmodified';
 CREATE SCHEMA IF NOT EXISTS ops     COMMENT 'Ingestion log and source file checks';
