@@ -2,7 +2,7 @@
 
 This project loads the BLS productivity (`pr`) files and US population figures into Databricks every day, and answers three questions in Gold tables. This one document covers the thinking behind it and how to run it.
 
-- **Why it is built this way:** [Approach](#approach), [Assumptions](#assumptions), [Architecture](#architecture), [Decisions](#decisions-where-the-brief-was-open), [Trade-offs](#trade-offs-before-real-production), [Next stages](#next-stages), [AI usage](#ai-usage), [Retrospective](#retrospective)
+- **Why it is built this way:** [Approach](#approach), [Assumptions](#assumptions), [Architecture](#architecture), [Decisions](#decisions-where-the-brief-was-open), [Trade-offs](#trade-offs-before-real-production), [Next stages](#next-stages), [AI usage](#ai-usage)
 - **How to run it:** [Setup](#setup), [What people can use](#what-people-can-use), [Making a change](#making-a-change), [When something goes wrong](#when-something-goes-wrong)
 
 ## The answers
@@ -223,7 +223,7 @@ In the order I would expect to need them:
 
 ## AI usage
 
-I used Claude to profile the source files, draft the code, tests, bundle and documentation, explain concepts, and diagnose errors.
+I used LLM models to profile the source files, draft the code, tests, bundle and documentation, explain concepts, and diagnose errors.
 
 How the output was checked:
 
