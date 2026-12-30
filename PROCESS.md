@@ -66,7 +66,7 @@ rearc_quest_daily (job, 9:45 AM Eastern)
 
 **Data quality.** Each layer reacts differently to a problem:
 
-- **Bronze** stops if a required column is missing. It counts empty keys but keeps the rows, so it shows what BLS really sent.
+- **Bronze** counts empty keys but keeps the rows, so it shows what BLS really sent.
 - **Silver** drops and counts rows with a bad key, year, period or value. Duplicate keys stop the update.
 - **Gold** stops if a population year is missing, or if `best_year` does not have exactly one row per series.
 
