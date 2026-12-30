@@ -194,7 +194,7 @@ Failure emails name the task. Fix the cause, then choose **Repair run** on the j
 
 ## Next stages
 
-The source is about 6 MB, so recalculating Silver and Gold in full is simple and safe. The design should change only when there is a reason, so each action below has a signal that says when to take it.
+The source is about 6 MB, so recalculating Silver and Gold in full is simple and safe. The design should change only when there is a reason, such as slow refreshes, rising cost or new requirements.
 
 ### Stage 1: before a client relies on it
 
@@ -206,18 +206,11 @@ These do not depend on data size. The identity and workspace changes listed abov
 
 ### Stage 2: when the data scales
 
-In the order I would expect to need them:
-
-| Signal | Action | Why |
-|---|---|---|
-| Bronze storage grows with every release | Agree how long to keep old file versions, then archive or delete the rest on a schedule | Every release adds a full copy. Decide this first, because revision history can only be built from versions that were kept |
-| The Silver refresh becomes slow or costly | Load only the differences between file versions, using AUTO CDC from snapshots | BLS republishes whole files. Appending would keep outdated values, and a basic merge would miss deleted rows |
-| Queries read far more data than they return | Add liquid clustering on `series_id` and `year` | Most questions filter or group by these columns |
-| More BLS surveys are added, or new questions need new tables | Move to a star schema: `fact_observations` with series, sector, measure and period dimensions | New questions can then reuse the same tables |
-| Someone asks what a figure or label was at an earlier date | Keep history: SCD Type 2 on the series dimension, and dated versions of revised values | Silver shows only the newest version today |
-| Many users, or teams calculating a measure differently | Add summary tables and shared metric definitions | Faster dashboards, and one agreed meaning for each measure |
-| Files reach several GB | Download in parallel and stream to storage | Files are fetched one at a time and held in memory today |
-| `check_gold` takes longer than the refresh | Run the full comparison in staging, and row counts and totals in prod | By then, checking the answers costs more than producing them |
+- **Storage:** agree how long to keep old file versions, then archive or delete the rest.
+- **Processing:** load only what changed instead of recalculating everything.
+- **Data model:** move from one table per question to a star schema that new questions can reuse, with history where the client needs it.
+- **Performance:** organise tables around the most common filters, and add summary tables for reports.
+- **Operations:** download files in parallel, and run the heaviest checks in staging instead of prod.
 
 **How to decide.** Track refresh time, cost per run and Bronze size each month, and agree limits with the client. Change one thing at a time, and compare the answers in dev and staging before and after, so that a faster pipeline still gives the same results.
 
