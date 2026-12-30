@@ -11,6 +11,6 @@ resources:
         - glob:
             include: ../src/pipeline/**
       configuration:
-        # Changing either path needs one full refresh. See README.md.
+        # Changing either path needs one full refresh. See PROCESS.md.
         bls_path: /Volumes/${var.catalog}/landing/raw/bls/pr/
         population_path: /Volumes/${var.catalog}/landing/raw/population/
