@@ -2,7 +2,7 @@
 
 This project loads the BLS productivity (`pr`) files and US population figures into Databricks every day, and answers three questions in Gold tables. This one document covers the thinking behind it and how to run it.
 
-- **Why it is built this way:** [Approach](#approach), [Assumptions](#assumptions), [Architecture](#architecture), [Decisions](#decisions-where-the-brief-was-open), [Trade-offs](#trade-offs-before-real-production), [AI usage](#ai-usage), [Retrospective](#retrospective)
+- **Why it is built this way:** [Approach](#approach), [Assumptions](#assumptions), [Architecture](#architecture), [Decisions](#decisions-where-the-brief-was-open), [Trade-offs](#trade-offs-before-real-production), [Next stages](#next-stages), [AI usage](#ai-usage), [Retrospective](#Retrospective)
 - **How to run it:** [Setup](#setup), [What people can use](#what-people-can-use), [Making a change](#making-a-change), [When something goes wrong](#when-something-goes-wrong)
 
 ## The answers
@@ -110,8 +110,6 @@ These reports are made in the Databricks UI and read prod only, so they have no 
 
 ## Setup
 
-You need a Databricks workspace with Unity Catalog and serverless compute, permission to create a catalog, and the [Databricks CLI](https://docs.databricks.com/dev-tools/cli/install.html). The workspace must be able to reach `download.bls.gov` and `honolulu-api.datausa.io`.
-
 `databricks.yml` and `resources/` define the pipeline and job once. The target you deploy to decides the catalog, the name prefix and whether the schedule is on:
 
 | Target | Catalog | Deployed by | Schedule |
@@ -169,32 +167,31 @@ Common changes:
 - **Change the schedule:** edit `resources/job.yml`.
 - **Run the tests:** `pip install pytest requests`, then `pytest`. They need no workspace.
 
-## When something goes wrong
+## Next stages
 
-Failure emails name the task. Fix the cause, then choose **Repair run** on the job.
+The source is about 6 MB, so recalculating Silver and Gold in full is simple and safe. The design should change only when there is a reason, such as slow refreshes, rising cost or new requirements.
 
-| Symptom | Meaning | What to do |
-|---|---|---|
-| `ingest_raw`: 403 | BLS rejected the request | Check that `contact_email` is a real address |
-| `ingest_raw`: listing format changed | The BLS page looks different | Update `LISTING_LINE` in `src/landing/ingest_raw.py`. Nothing was marked as removed |
-| `refresh_pipeline`: missing columns | BLS renamed or dropped a column | Compare the new file in `landing.raw` with `BLS_TABLES` in `src/pipeline/bronze.py` |
-| `refresh_pipeline`: duplicate rule failed | A key appears twice, so sums would be wrong | Query `silver.quality_checks`, then the affected file |
-| `refresh_pipeline`: `all_six_years_present` failed | The population source lost a year | Check the newest file in `landing.raw/population` |
-| `check_gold` failed | SQL and PySpark disagree | Someone changed one version and not the other |
-| Error after changing `bls_path` or `population_path` | Old streaming checkpoint | Run the pipeline once with a full refresh |
+### Stage 1: before a client relies on it
 
-**New or removed BLS files** do not fail the job. The alert emails you once when this happens. To see which file it is: `SELECT * FROM ops.source_files WHERE status <> 'ok'`.
+These do not depend on data size. The identity and workspace changes listed above come first, then:
 
-## Trade-offs before real production
+1. **Test the business rules automatically.** The current tests cover ingestion only. Add small ones for ties, Q05-only series and missing quarters.
+2. **Alert on old data.** Warn if BLS has published nothing new for longer than expected. The current alert covers only added and removed files.
+3. **Put the dashboard, Genie space and alert in Git,** so they have a version history and can be recreated.
 
-- **Identity:** all three environments currently deploy and run as one personal account, with one token stored in GitHub. For a client, use one service principal per environment, so the staging identity cannot change prod, and GitHub OIDC instead of stored tokens.
-- **Schema drift:** new columns are kept in Bronze and ignored by Silver until someone adds them. Renamed columns stop the pipeline.
-- **Volume and cost:** the source is about 6 MB, so no tuning is needed. Each BLS release adds a full copy to Bronze, so old versions should be removed on a schedule.
-- **Environments:** dev, staging and prod are separate catalogs in one workspace. A larger client would use separate workspaces.
+### Stage 2: when the data scales
+
+- **Storage:** agree how long to keep old file versions, then archive or delete the rest.
+- **Processing:** load only what changed instead of recalculating everything.
+- **Data model:** move from one table per question to a star schema that new questions can reuse, with history where the client needs it.
+- **Performance:** organise tables around the most common filters, and add summary tables for reports.
+- **Operations:** download files in parallel, and run the heaviest checks in staging instead of prod.
+
+**How to decide.** Track refresh time, cost per run and Bronze size each month, and agree limits with the client. Change one thing at a time, and compare the answers in dev and staging before and after, so that a faster pipeline still gives the same results.
 
 ## AI usage
 
-I used Claude to profile the source files, draft the code, tests, bundle and documentation, explain concepts, and diagnose errors.
+I used LLM models to profile the source files, draft the code, tests, bundle and documentation, explain concepts, and diagnose errors.
 
 How the output was checked:
 
@@ -210,4 +207,20 @@ What had to be corrected:
 
 ## Retrospective
 
-<!-- TODO: write this yourself. What was hardest to get right, and what would you do differently? -->
+**What was hardest.** Understanding the data was harder than writing the code. Q05 looks like a fifth quarter but is an annual average, 54 series have no quarterly values at all, and BLS replaces whole files when it revises figures. Each of these could give a wrong answer without any error, so the design had to start from the data.
+
+**Matching the design to the volume.** I chose the architecture with the data volume in mind, not the tools I am most comfortable with. The source is about 6 MB, so recalculating Silver and Gold in full is simple and safe. That choice rests on the assumptions listed above. If the volume or the requirements change, the approach should change too, and Next stages describes how.
+
+**Building in phases.** I worked from ingestion through Bronze, Silver and Gold to the dashboard and Genie space, checking each phase before starting the next. This is a habit from my years in data engineering, and it made errors easier to trace.
+
+**What I learned about CI/CD.** This project gave me hands-on experience of deploying Databricks with bundles and GitHub Actions. The YAML files are what make it work:
+
+- `databricks.yml` describes the dev, staging and prod environments.
+- `pipeline.yml` and `job.yml` describe what should exist in each one.
+- `deploy.yml` describes the steps: test, validate, deploy, and wait for approval before prod.
+
+Because these settings are in Git, every environment is built the same way, each change can be reviewed, and a bad release can be reverted. I removed the YAML files at one point to manage everything in the UI. Without them, settings had to be repeated by hand and nothing stopped an untested change from reaching prod, so I brought them back.
+
+**What surprised me.** Passing checks do not prove that the data is right. `best_year` once held every year except the best one, and only the PySpark comparison caught it. Later, I questioned a line in this document about renamed columns and found that such a change could empty two Gold tables while every check still passed.
+
+**What I would do differently.** I would set up the bundle and the three environments on the first day, and test what happens when the source changes as early as I test the answers.
