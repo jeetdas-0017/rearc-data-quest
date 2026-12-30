@@ -2,7 +2,7 @@
 
 This project loads the BLS productivity (`pr`) files and US population figures into Databricks every day, and answers three questions in Gold tables. This one document covers the thinking behind it and how to run it.
 
-- **Why it is built this way:** [Approach](#approach), [Assumptions](#assumptions), [Architecture](#architecture), [Decisions](#decisions-where-the-brief-was-open), [Trade-offs](#trade-offs-before-real-production), [AI usage](#ai-usage), [Retrospective](#retrospective)
+- **Why it is built this way:** [Approach](#approach), [Assumptions](#assumptions), [Architecture](#architecture), [Decisions](#decisions-where-the-brief-was-open), [Trade-offs](#trade-offs-before-real-production), [Next stages](#next-stages), [AI usage](#ai-usage), [Retrospective](#retrospective)
 - **How to run it:** [Setup](#setup), [What people can use](#what-people-can-use), [Making a change](#making-a-change), [When something goes wrong](#when-something-goes-wrong)
 
 ## The answers
@@ -191,6 +191,35 @@ Failure emails name the task. Fix the cause, then choose **Repair run** on the j
 - **Schema drift:** new columns are kept in Bronze and ignored by Silver until someone adds them. Renamed columns stop the pipeline.
 - **Volume and cost:** the source is about 6 MB, so no tuning is needed. Each BLS release adds a full copy to Bronze, so old versions should be removed on a schedule.
 - **Environments:** dev, staging and prod are separate catalogs in one workspace. A larger client would use separate workspaces.
+
+## Next stages
+
+The source is about 6 MB, so recalculating Silver and Gold in full is simple and safe. The design should change only when there is a reason, so each action below has a signal that says when to take it.
+
+### Stage 1: before a client relies on it
+
+These do not depend on data size. The identity and workspace changes listed above come first, then:
+
+1. **Test the business rules automatically.** The current tests cover ingestion only. Add small ones for ties, Q05-only series and missing quarters.
+2. **Alert on old data.** Warn if BLS has published nothing new for longer than expected. The current alert covers only added and removed files.
+3. **Put the dashboard, Genie space and alert in Git,** so they have a version history and can be recreated.
+
+### Stage 2: when the data scales
+
+In the order I would expect to need them:
+
+| Signal | Action | Why |
+|---|---|---|
+| Bronze storage grows with every release | Agree how long to keep old file versions, then archive or delete the rest on a schedule | Every release adds a full copy. Decide this first, because revision history can only be built from versions that were kept |
+| The Silver refresh becomes slow or costly | Load only the differences between file versions, using AUTO CDC from snapshots | BLS republishes whole files. Appending would keep outdated values, and a basic merge would miss deleted rows |
+| Queries read far more data than they return | Add liquid clustering on `series_id` and `year` | Most questions filter or group by these columns |
+| More BLS surveys are added, or new questions need new tables | Move to a star schema: `fact_observations` with series, sector, measure and period dimensions | New questions can then reuse the same tables |
+| Someone asks what a figure or label was at an earlier date | Keep history: SCD Type 2 on the series dimension, and dated versions of revised values | Silver shows only the newest version today |
+| Many users, or teams calculating a measure differently | Add summary tables and shared metric definitions | Faster dashboards, and one agreed meaning for each measure |
+| Files reach several GB | Download in parallel and stream to storage | Files are fetched one at a time and held in memory today |
+| `check_gold` takes longer than the refresh | Run the full comparison in staging, and row counts and totals in prod | By then, checking the answers costs more than producing them |
+
+**How to decide.** Track refresh time, cost per run and Bronze size each month, and agree limits with the client. Change one thing at a time, and compare the answers in dev and staging before and after, so that a faster pipeline still gives the same results.
 
 ## AI usage
 
